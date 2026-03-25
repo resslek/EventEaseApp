@@ -1,0 +1,165 @@
+@page "/attendance"
+@inject AttendanceService AttendanceService
+@inject EventService EventService
+@rendermode InteractiveServer
+@implements IDisposable
+
+<PageTitle>Attendance Tracker – EventEase</PageTitle>
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h1>Attendance Tracker</h1>
+    <a href="/events" class="btn btn-outline-secondary btn-sm">Back to Events</a>
+</div>
+
+@{
+    var allRegistrations = AttendanceService.GetAllRegistrations();
+    int totalRegistrations = allRegistrations.Count;
+    int inPersonCount = allRegistrations.Count(r => r.TicketType == TicketType.InPerson);
+    int virtualCount = allRegistrations.Count(r => r.TicketType == TicketType.Virtual);
+    int eventsWithAttendees = events.Count(e => AttendanceService.GetAttendeeCount(e.Id) > 0);
+}
+
+<!-- Summary Stats -->
+<div class="row row-cols-2 row-cols-md-4 g-3 mb-4">
+    <div class="col">
+        <div class="card text-center shadow-sm h-100">
+            <div class="card-body">
+                <div class="display-6 fw-bold text-primary">@totalRegistrations</div>
+                <div class="text-muted small">Total Registrations</div>
+            </div>
+        </div>
+    </div>
+    <div class="col">
+        <div class="card text-center shadow-sm h-100">
+            <div class="card-body">
+                <div class="display-6 fw-bold text-success">@eventsWithAttendees</div>
+                <div class="text-muted small">Events with Attendees</div>
+            </div>
+        </div>
+    </div>
+    <div class="col">
+        <div class="card text-center shadow-sm h-100">
+            <div class="card-body">
+                <div class="display-6 fw-bold text-info">@inPersonCount</div>
+                <div class="text-muted small">In-Person</div>
+            </div>
+        </div>
+    </div>
+    <div class="col">
+        <div class="card text-center shadow-sm h-100">
+            <div class="card-body">
+                <div class="display-6 fw-bold text-secondary">@virtualCount</div>
+                <div class="text-muted small">Virtual</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Per-Event Breakdown -->
+<h2 class="h4 mb-3">Events</h2>
+
+@if (totalRegistrations == 0)
+{
+    <p class="text-muted">No registrations have been submitted yet.</p>
+}
+
+<div class="accordion" id="attendanceAccordion">
+    @foreach (var ev in events)
+    {
+        var registrations = AttendanceService.GetRegistrationsForEvent(ev.Id);
+        bool isExpanded = expandedEventId == ev.Id;
+        string collapseId = $"collapse-{ev.Id}";
+
+        <div class="accordion-item mb-2 border rounded shadow-sm">
+            <h3 class="accordion-header">
+                <button class="accordion-button @(isExpanded ? "" : "collapsed")"
+                        type="button"
+                        @onclick="() => ToggleEvent(ev.Id)">
+                    <div class="d-flex justify-content-between align-items-center w-100 me-3 flex-wrap gap-2">
+                        <span class="fw-semibold">@ev.Name</span>
+                        <div class="d-flex gap-2">
+                            <span class="badge bg-primary rounded-pill">
+                                @registrations.Count total
+                            </span>
+                            <span class="badge bg-info rounded-pill">
+                                @registrations.Count(r => r.TicketType == TicketType.InPerson) in-person
+                            </span>
+                            <span class="badge bg-secondary rounded-pill">
+                                @registrations.Count(r => r.TicketType == TicketType.Virtual) virtual
+                            </span>
+                        </div>
+                    </div>
+                </button>
+            </h3>
+
+            @if (isExpanded)
+            {
+                <div class="accordion-collapse">
+                    <div class="accordion-body pt-0">
+                        @if (registrations.Count == 0)
+                        {
+                            <p class="text-muted mb-0">No registrations for this event yet.</p>
+                        }
+                        else
+                        {
+                            <div class="table-responsive">
+                                <table class="table table-sm table-hover mb-0">
+                                    <thead class="table-light">
+                                        <tr>
+                                            <th>Name</th>
+                                            <th>Email</th>
+                                            <th>Company</th>
+                                            <th>Ticket</th>
+                                            <th>Registered</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        @foreach (var reg in registrations.OrderByDescending(r => r.RegisteredAt))
+                                        {
+                                            <tr>
+                                                <td>@reg.FullName</td>
+                                                <td>@reg.Email</td>
+                                                <td>@(string.IsNullOrWhiteSpace(reg.Company) ? "—" : reg.Company)</td>
+                                                <td>
+                                                    @if (reg.TicketType == TicketType.InPerson)
+                                                    {
+                                                        <span class="badge bg-info">In-Person</span>
+                                                    }
+                                                    else
+                                                    {
+                                                        <span class="badge bg-secondary">Virtual</span>
+                                                    }
+                                                </td>
+                                                <td class="text-muted small">@reg.RegisteredAt.ToLocalTime().ToString("MMM d, yyyy h:mm tt")</td>
+                                            </tr>
+                                        }
+                                    </tbody>
+                                </table>
+                            </div>
+                        }
+                    </div>
+                </div>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    private IReadOnlyList<EventModel> events = [];
+    private int? expandedEventId;
+
+    protected override void OnInitialized()
+    {
+        events = EventService.GetAllEvents();
+        AttendanceService.RegistrationsChanged += OnRegistrationsChanged;
+    }
+
+    private void ToggleEvent(int eventId)
+    {
+        expandedEventId = expandedEventId == eventId ? null : eventId;
+    }
+
+    private void OnRegistrationsChanged() => InvokeAsync(StateHasChanged);
+
+    public void Dispose() => AttendanceService.RegistrationsChanged -= OnRegistrationsChanged;
+}

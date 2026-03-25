@@ -1,0 +1,33 @@
+@using EventEaseApp.Models
+@inject AttendanceService AttendanceService
+
+<div class="card h-100 shadow-sm event-card">
+    <div class="card-body d-flex flex-column">
+        <h5 class="card-title">@Event.Name</h5>
+        <ul class="list-unstyled text-muted small mb-3">
+            <li>
+                <span class="bi bi-calendar3 me-1" aria-hidden="true"></span>
+                @Event.Date.ToString("MMMM d, yyyy")
+            </li>
+            <li>
+                <span class="bi bi-geo-alt-fill me-1" aria-hidden="true"></span>
+                @Event.Location
+            </li>
+            <li>
+                <span class="bi bi-people-fill me-1" aria-hidden="true"></span>
+                @AttendanceService.GetAttendeeCount(Event.Id) registered
+            </li>
+        </ul>
+        <p class="card-text flex-grow-1">@Event.Description</p>
+        <div class="d-flex gap-2 mt-auto pt-3">
+            <a href="/events/@Event.Id" class="btn btn-outline-primary btn-sm">View Details</a>
+            <a href="/events/@Event.Id/register" class="btn btn-primary btn-sm">Register</a>
+        </div>
+    </div>
+</div>
+
+@code {
+    /// <summary>The event to display in this card.</summary>
+    [Parameter, EditorRequired]
+    public EventModel Event { get; set; } = default!;
+}

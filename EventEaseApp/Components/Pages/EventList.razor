@@ -1,0 +1,39 @@
+@page "/events"
+@using EventEaseApp.Models
+@using EventEaseApp.Services
+@inject EventService EventService
+@rendermode InteractiveServer
+
+<PageTitle>Events – EventEase</PageTitle>
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h1>Upcoming Events</h1>
+</div>
+
+<div class="event-list-scroll">
+    <Virtualize ItemsProvider="LoadEventsAsync" Context="ev" ItemSize="260">
+        <ItemContent>
+            <div class="mb-4">
+                <EventCard Event="ev" />
+            </div>
+        </ItemContent>
+        <Placeholder>
+            <div class="mb-4">
+                <div class="card h-100 shadow-sm placeholder-glow">
+                    <div class="card-body">
+                        <h5 class="card-title placeholder col-7"></h5>
+                        <p class="placeholder col-4"></p>
+                        <p class="placeholder col-5"></p>
+                    </div>
+                </div>
+            </div>
+        </Placeholder>
+    </Virtualize>
+</div>
+
+@code {
+    private async ValueTask<ItemsProviderResult<EventModel>> LoadEventsAsync(ItemsProviderRequest request)
+    {
+        return await EventService.GetEventsAsync(request);
+    }
+}
